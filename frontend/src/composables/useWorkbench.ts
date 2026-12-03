@@ -8,6 +8,8 @@ import {
   runAction as applyAction,
   fetchCrossSummary,
   fetchCrossChain,
+  fetchBoreholeChain,
+  fetchProjectBoreholes,
 } from '@/api/backend-service'
 import type { EntryRow } from '@/data/types'
 
@@ -32,6 +34,9 @@ export function useWorkbench(moduleKey: Ref<string>) {
   const crossSummary = ref<any>(null)
   const selectedRow = ref<EntryRow | null>(null)
   const rowCrossChain = ref<any>(null)
+  // 钻孔详情：实际关联项目与补正回执；项目详情：实际钻孔清单（结题材料）。
+  const boreholeChainInfo = ref<any>(null)
+  const projectBoreholes = ref<any>(null)
 
   const stats = computed(() => [
     { label: meta.metrics[0], value: total.value },
@@ -167,12 +172,34 @@ export function useWorkbench(moduleKey: Ref<string>) {
 
   async function rowClick(row: EntryRow) {
     selectedRow.value = row
+    boreholeChainInfo.value = null
+    projectBoreholes.value = null
     errorMessage.value = ''
     try {
       rowCrossChain.value = await fetchCrossChain(meta.key, Number(row.id))
     } catch {
       rowCrossChain.value = null
     }
+    if (meta.key === 'borehole_record') {
+      try {
+        boreholeChainInfo.value = await fetchBoreholeChain(String(row['钻孔编号'] || ''))
+      } catch {
+        boreholeChainInfo.value = null
+      }
+    } else if (meta.key === 'project_register') {
+      try {
+        projectBoreholes.value = await fetchProjectBoreholes(Number(row.id))
+      } catch {
+        projectBoreholes.value = null
+      }
+    }
+  }
+
+  function closeDetail() {
+    selectedRow.value = null
+    rowCrossChain.value = null
+    boreholeChainInfo.value = null
+    projectBoreholes.value = null
   }
 
   let requestNumber = 0
@@ -213,6 +240,8 @@ export function useWorkbench(moduleKey: Ref<string>) {
     crossSummary,
     selectedRow,
     rowCrossChain,
+    boreholeChainInfo,
+    projectBoreholes,
     stats,
     statusSummary,
     boreholeProgress,
@@ -226,6 +255,7 @@ export function useWorkbench(moduleKey: Ref<string>) {
     runAction,
     loadCrossSummary,
     rowClick,
+    closeDetail,
     reload,
   }
 }

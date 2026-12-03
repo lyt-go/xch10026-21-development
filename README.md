@@ -68,6 +68,27 @@ npm run dev
 | 质量审查 | `quality_check` | 审查记录 | 审查对象、审查类型、审查标准 |
 | 仪器标定 | `equipment_calib` | 标定记录 | 仪器名称、仪器编号、标定日期 |
 | 数据归档 | `data_archive` | 归档档案 | 归档对象、归档类型、数据量 |
+| 断链补正 | `chain_repair` | 补正回执 | 回执编号、对象编号、断链层级标签、受理岗位 |
+
+## 断链检索与补正回执
+
+断链检索是独立入口（导航“断链检索”，`/broken_links`），不按模块逐个打开链路：
+
+- `GET /api/cross/broken-links?level=&page=&size=` 按断开的实际层级筛选断链
+  （`project_register` 缺项目、`borehole_record` 缺钻孔、`stratum_layer` 缺地层、
+  `borehole_material` 地下材料缺失等）。缺项目只统计项目引用本身断裂的孔，
+  已有唯一项目但地下材料缺失的孔归入“地下材料缺失”，不混入缺项目列表。
+- `POST /api/cross/broken-links/repair` 在钻孔链路办理补正回执（待补 → 复核中 → 已恢复）。
+  同一孔同一层的原缺失只受理一次，翻页、重复提交均回查原回执。
+- `POST /api/cross/repairs/{id}/materials|transfer|sign|confirm` 提交补正材料、
+  沿原转交继续（转回归属组则复核中并列出待核责任及材料）、签署归属、确认实际修复。
+  存在两份材料时不按名称自动分配：签署须显式指定归属项目并说明其余材料仅证明材料流转；
+  归属类断链只能签署结案，只填入一个同名项目不能结掉原待办。
+- `GET /api/cross/repairs`、`GET /api/cross/repairs/{id}` 回查受理与证据
+  （原断链、谁提供实际补正、转交与签署记录）。
+- `GET /api/cross/project/{id}/boreholes` 项目实际钻孔清单：归属未签认的钻孔
+  不能作为结题材料；项目登记“结题归档”动作共用同一套校验。
+- `GET /api/borehole/{钻孔编号}/chain` 钻孔详情附带实际关联项目与本孔补正回执。
 
 ## 约定
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.services.base import BaseModuleService
+from app.services.chain_repair import ChainRepairService
 from app.store import store
 
 
@@ -79,6 +80,11 @@ class BoreholeRecordService(BaseModuleService):
         rock_rows = store.rows("rock_sample")
         rocks = [r for r in rock_rows if r.get("取样钻孔") == borehole_id]
 
+        # 断链补正：实际关联项目（归属签认结果）与本孔的补正回执。
+        repair_service = ChainRepairService()
+        actual_project = repair_service.resolve_project_link(bh)
+        repair_receipts = repair_service.receipts_for("borehole_record", bh["id"])
+
         return {
             "borehole": bh,
             "stratum_layers": strata,
@@ -88,4 +94,6 @@ class BoreholeRecordService(BaseModuleService):
             "groundwater_obs": gw,
             "rock_samples": rocks,
             "total_children": len(strata) + len(soils) + len(tests) + len(logs) + len(gw) + len(rocks),
+            "actual_project": actual_project,
+            "repair_receipts": repair_receipts,
         }

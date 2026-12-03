@@ -158,7 +158,43 @@
             </span>
           </div>
         </div>
-        <button class="btn" type="button" @click="selectedRow = null; rowCrossChain = null">关闭</button>
+        <!-- 钻孔详情：实际关联项目与补正回执 -->
+        <div v-if="meta.key === 'borehole_record' && boreholeChainInfo" class="detail-chain" data-testid="borehole-repair-info">
+          <h4>实际关联项目</h4>
+          <p v-if="boreholeChainInfo.actual_project">
+            <strong>{{ boreholeChainInfo.actual_project.status }}</strong>
+            <template v-if="boreholeChainInfo.actual_project.project">
+              {{ boreholeChainInfo.actual_project.project.项目名称 }}（{{ boreholeChainInfo.actual_project.project.项目编号 }}）
+            </template>
+            <template v-else-if="boreholeChainInfo.actual_project.candidates && boreholeChainInfo.actual_project.candidates.length">
+              候选：{{ boreholeChainInfo.actual_project.candidates.map((c: any) => `${c.项目名称}（${c.项目编号}）`).join('、') }}
+            </template>
+          </p>
+          <h4>补正回执</h4>
+          <p v-if="!boreholeChainInfo.repair_receipts || !boreholeChainInfo.repair_receipts.length" class="muted-line">本孔暂无补正回执</p>
+          <ul v-else class="receipt-list">
+            <li v-for="r in boreholeChainInfo.repair_receipts" :key="r.id" :data-testid="`receipt-${r.回执编号}`">
+              {{ r.回执编号 }}（{{ r.status }}）— {{ r.原断链 }}
+              <span v-if="r.归属签署人">— {{ r.归属签署人 }} 签署归属 {{ r.归属项目编号 }}</span>
+            </li>
+          </ul>
+        </div>
+        <!-- 项目详情：实际钻孔清单（结题材料） -->
+        <div v-if="meta.key === 'project_register' && projectBoreholes" class="detail-chain" data-testid="project-boreholes">
+          <h4>实际钻孔清单（结题材料）</h4>
+          <p v-if="!projectBoreholes.boreholes || !projectBoreholes.boreholes.length" class="muted-line">本项目暂无钻孔</p>
+          <ul v-else class="receipt-list">
+            <li v-for="b in projectBoreholes.boreholes" :key="b.钻孔编号" :data-testid="`closing-${b.钻孔编号}`">
+              {{ b.钻孔编号 }} — 归属状态：{{ b.归属状态 }}
+            </li>
+          </ul>
+          <p v-if="projectBoreholes.boreholes && projectBoreholes.boreholes.length" :class="projectBoreholes.closing_allowed ? 'ok-line' : 'error-text'">
+            {{ projectBoreholes.closing_allowed
+              ? '结题校验通过，可办理结题归档'
+              : `钻孔 ${(projectBoreholes.blocked_by || []).join('、')} 归属未签认，不能作为结题材料` }}
+          </p>
+        </div>
+        <button class="btn" type="button" @click="closeDetail">关闭</button>
       </div>
     </div>
 
@@ -196,10 +232,11 @@ const {
   meta, rows, total, errorMessage, filters, filterFields,
   showCreate, creating, createValues, showCrossFeatures,
   crossSummary, selectedRow, rowCrossChain,
+  boreholeChainInfo, projectBoreholes,
   stats, statusSummary, boreholeProgress, stratumVisualData,
   testLinkageData, statusBadge,
   resetFilters, exportRows, openCreate, submitCreate,
-  runAction, loadCrossSummary, rowClick,
+  runAction, loadCrossSummary, rowClick, closeDetail, reload,
 } = useWorkbench(moduleKeyRef)
 </script>
 
@@ -253,6 +290,10 @@ const {
 
 .clickable-row { cursor: pointer; }
 .clickable-row:hover { background: #f0fdf4; }
+
+.receipt-list { margin: 4px 0; padding-left: 18px; font-size: 13px; }
+.muted-line { color: #6b7280; font-size: 13px; }
+.ok-line { color: #166534; font-size: 13px; }
 
 .abnormal-dot { display: inline-block; width: 8px; height: 8px; background: #ef4444; border-radius: 50%; margin-left: 6px; vertical-align: middle; }
 

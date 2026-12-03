@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.services.base import BaseModuleService
+from app.services.chain_repair import ChainRepairService
 from app.store import store
 
 
@@ -17,6 +18,25 @@ class ProjectRegisterService(BaseModuleService):
     STATUS_ORDER = ["待立项", "已立项", "勘察中", "已结题"]
     ACTION_RULES = {"确认立项": "已立项", "启动勘察": "勘察中", "结题归档": "已结题"}
     NEGATIVE_ACTIONS = []
+
+    def _check_cross_constraint(
+        self, entry: dict[str, Any], action: str, target: str
+    ) -> str | None:
+        """结题归档时，归属未签认的钻孔不能作为结题材料。
+
+        断链孔在归属签认前同时挂在各同名项目下，任何一方结题都会被拒绝；
+        签认后钻孔只进入归属项目的实际钻孔清单。
+        """
+        if action != "结题归档":
+            return None
+        result = ChainRepairService().project_boreholes(int(entry["id"]))
+        blocked = result.get("blocked_by") or []
+        if blocked:
+            return (
+                f"钻孔 {'、'.join(blocked)} 归属未签认，不能作为结题材料，"
+                "请先在断链检索办理补正回执并完成归属签认"
+            )
+        return None
 
     def _propagate_status_change(
         self, entry: dict[str, Any], action: str, target: str

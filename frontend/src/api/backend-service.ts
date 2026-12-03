@@ -107,3 +107,93 @@ export async function fetchQualityAudit(): Promise<any> {
   if (!response.ok) throw new Error('质量审计失败')
   return await response.json()
 }
+
+// ---- 断链检索与补正回执 ----
+
+export async function fetchBrokenLinks(level = '', page = 1, size = 100): Promise<any> {
+  const query = new URLSearchParams()
+  if (level) query.set('level', level)
+  query.set('page', String(page))
+  query.set('size', String(size))
+  const response = await request(`/api/cross/broken-links?${query}`)
+  if (!response.ok) throw new Error('断链检索失败')
+  return await response.json()
+}
+
+export async function openRepair(payload: {
+  module: string
+  entry_id: number
+  level: string
+  受理岗位?: string
+  办理人?: string
+  说明?: string
+  补正引用值?: string
+}): Promise<any> {
+  const response = await request('/api/cross/broken-links/repair', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+  return await response.json()
+}
+
+export async function fetchRepairs(status = '', 对象编号 = ''): Promise<any> {
+  const query = new URLSearchParams()
+  if (status) query.set('status', status)
+  if (对象编号) query.set('对象编号', 对象编号)
+  const response = await request(`/api/cross/repairs?${query}`)
+  if (!response.ok) throw new Error('回执查询失败')
+  return await response.json()
+}
+
+export async function fetchRepairDetail(receiptId: number): Promise<any> {
+  const response = await request(`/api/cross/repairs/${receiptId}`)
+  if (!response.ok) throw new Error('回执详情查询失败')
+  return await response.json()
+}
+
+export async function addRepairMaterial(
+  receiptId: number,
+  payload: { 材料名称: string; 材料类型?: string; 项目编号: string; 提供人?: string },
+): Promise<any> {
+  const response = await request(`/api/cross/repairs/${receiptId}/materials`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+  return await response.json()
+}
+
+export async function transferRepair(
+  receiptId: number,
+  payload: { 目标岗位: string; 说明?: string },
+): Promise<any> {
+  const response = await request(`/api/cross/repairs/${receiptId}/transfer`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+  return await response.json()
+}
+
+export async function signRepair(
+  receiptId: number,
+  payload: { 签署人: string; 归属项目编号: string; 处理理由?: string },
+): Promise<any> {
+  const response = await request(`/api/cross/repairs/${receiptId}/sign`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+  return await response.json()
+}
+
+export async function confirmRepair(receiptId: number, 确认人 = ''): Promise<any> {
+  const response = await request(`/api/cross/repairs/${receiptId}/confirm`, {
+    method: 'POST',
+    body: JSON.stringify({ 确认人 }),
+  })
+  return await response.json()
+}
+
+export async function fetchProjectBoreholes(projectId: number): Promise<any> {
+  const response = await request(`/api/cross/project/${projectId}/boreholes`)
+  if (!response.ok) throw new Error('项目钻孔清单查询失败')
+  return await response.json()
+}

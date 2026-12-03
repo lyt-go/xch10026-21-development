@@ -22,6 +22,8 @@ CROSS_REF_MAP: dict[str, dict[str, Any]] = {
         "parent": "project_register",
         "parent_label": "所属项目",
         "parent_field": "项目名称",
+        # 归属签认后钻孔以项目编号落链，项目名称之外允许按项目编号解析。
+        "parent_alt_fields": ["项目编号"],
         "child_key": "钻孔编号",
     },
     "stratum_layer": {
@@ -58,6 +60,7 @@ CROSS_REF_MAP: dict[str, dict[str, Any]] = {
         "parent": "project_register",
         "parent_label": "所属项目",
         "parent_field": "项目名称",
+        "parent_alt_fields": ["项目编号"],
         "child_key": "报告编号",
     },
     "profile_section": {
@@ -94,6 +97,7 @@ CROSS_REF_MAP: dict[str, dict[str, Any]] = {
         "parent": "project_register",
         "parent_label": "所属项目",
         "parent_field": "项目名称",
+        "parent_alt_fields": ["项目编号"],
         "child_key": "测点编号",
     },
     "quality_check": {
@@ -131,6 +135,26 @@ EQUIPMENT_MODULES: dict[str, list[str]] = {
     "lab_test": ["equipment_calib"],
     "drilling_log": ["equipment_calib"],
 }
+
+
+def match_parent_rows(
+    parent_module: str, ref: dict[str, Any], value: Any
+) -> list[dict[str, Any]]:
+    """按 parent_field（及 parent_alt_fields）在父模块中精确匹配引用值。
+
+    返回全部匹配行：0 条表示引用断裂，多于 1 条表示归属未定（如同名两份立项）。
+    """
+    fields = [ref.get("parent_field"), *ref.get("parent_alt_fields", [])]
+    fields = [f for f in fields if f]
+    matched: list[dict[str, Any]] = []
+    seen: set[Any] = set()
+    for row in store.rows(parent_module):
+        if row.get("id") in seen:
+            continue
+        if any(str(row.get(field, "")) == str(value) for field in fields):
+            matched.append(row)
+            seen.add(row.get("id"))
+    return matched
 
 
 class BaseModuleService:
@@ -254,11 +278,7 @@ class BaseModuleService:
         parent_value = values.get(parent_label)
         if not parent_value:
             return f"cross_ref_missing_parent_{parent_label}"
-        parent_rows = store.rows(parent_module)
-        matched = [
-            r for r in parent_rows
-            if str(r.get(parent_field, "")) == str(parent_value)
-        ]
+        matched = match_parent_rows(parent_module, ref, parent_value)
         if not matched:
             return f"cross_ref_parent_not_found_{parent_label}_{parent_value}"
         # 父模块若异常，禁止新增
@@ -333,11 +353,8 @@ class BaseModuleService:
         parent_value = entry.get(parent_label)
         if not parent_value:
             return None
-        parent_rows = store.rows(parent_module)
-        for r in parent_rows:
-            if str(r.get(parent_field, "")) == str(parent_value):
-                return r
-        return None
+        matched = match_parent_rows(parent_module, ref, parent_value)
+        return matched[0] if matched else None
 
     def validate_full_chain(self, entry: dict[str, Any]) -> dict[str, Any]:
         """沿数据链路向上追溯，验证整条链路的完整性。
@@ -360,14 +377,12 @@ class BaseModuleService:
             parent_value = current_row.get(parent_label)
             if not parent_value:
                 return {"valid": False, "chain": chain, "chain_depth": len(chain), "broken_at": current_module}
-            parent_rows = store.rows(parent_module)
-            found = None
-            for r in parent_rows:
-                if str(r.get(parent_field, "")) == str(parent_value):
-                    found = r
-                    break
-            if not found:
+            matched = match_parent_rows(parent_module, ref, parent_value)
+            if not matched:
                 return {"valid": False, "chain": chain, "chain_depth": len(chain), "broken_at": f"{parent_module}/{parent_label}={parent_value}"}
+            if len(matched) > 1:
+                return {"valid": False, "chain": chain, "chain_depth": len(chain), "broken_at": f"{parent_module}/{parent_label}={parent_value}(匹配{len(matched)}条，归属未定)"}
+            found = matched[0]
             chain.append({"module": parent_module, "entry": found})
             current_row = found
             current_module = parent_module
